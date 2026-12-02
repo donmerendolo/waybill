@@ -321,6 +321,8 @@ All matchers share these common fields:
 |---|---|---|
 | `pattern` | yes | Python regular expression; named capture groups (`(?P<name>...)`) are extracted into the variable scope |
 
+The pattern must match at the **start** of the field (Python `re.match`), so `F1` does not match `DAZN F1`; write `.*F1` to match anywhere. Add `$` to also anchor the end. (The `regexMatch` validator, by contrast, searches anywhere in the field.)
+
 ### `hasPrefix`
 
 ```yaml
@@ -416,7 +418,7 @@ Transformers that target a single stream field (`regex`, `strip`, `normalizeUnic
 |---|---|---|
 | `pattern` | yes | Python regular expression |
 | `replacement` | yes (for `replace`) | Replacement string; use `$1`, `$2` … for back-references |
-| `action` | yes | Currently only `replace` is supported |
+| `action` | yes | `replace` rewrites every match; `drop` discards the stream when the pattern is found anywhere in the field (the plan lists it under `Dropped`) |
 
 ### `strip`
 
@@ -704,6 +706,8 @@ Instead of pasting the manifest into the plugin settings, you can keep it in a r
 | `upsert` | Creates or updates channels declared in the manifest; leaves any other channels untouched |
 | `overwrite` | Creates or updates declared channels **and deletes** any channels that exist in a group but are not in the manifest |
 
+A channel is identified by its **name within its group**. If a manifest change (a transformer, `setMetadata` `name`, a group's `name`) changes the name a channel ends up with, apply creates a new channel: `upsert` leaves the old one in place, and `overwrite` deletes it.
+
 On every apply, Waybill also:
 
 - Creates missing channel profiles **empty**. Only channels declared in the manifest are enabled in them; other existing channels are not auto-added as enabled.
@@ -727,7 +731,7 @@ The `examples/` directory contains annotated manifests covering every feature:
 |---|---|
 | [01-minimal.yaml](examples/01-minimal.yaml) | Minimum valid manifest |
 | [02-matchers.yaml](examples/02-matchers.yaml) | All four matcher types, keep/drop actions, field targeting |
-| [03-transformers.yaml](examples/03-transformers.yaml) | All five transformer types including multi-step pipelines |
+| [03-transformers.yaml](examples/03-transformers.yaml) | `regex`, `strip`, `set`, `setMetadata` and `convertCardinalNumbers`, including multi-step pipelines (`template` is in 09) |
 | [04-pre-transformers.yaml](examples/04-pre-transformers.yaml) | Transformers scoped inside a matcher |
 | [05-stream-profiles.yaml](examples/05-stream-profiles.yaml) | Stream profile inheritance (profile → group → member) |
 | [06-multiple-profiles.yaml](examples/06-multiple-profiles.yaml) | Multiple independent profiles in one manifest |

@@ -278,7 +278,7 @@ FIELD_DESCRIPTIONS: dict[tuple[type, str], str] = {
         "useful for canonicalising the value before matching"
     ),
     (ConfigTransformer, "type"): "Transformation algorithm",
-    (ConfigTransformer, "action"): "Sub-action for the transformer (e.g. 'replace')",
+    (ConfigTransformer, "action"): "Sub-action for the regex transformer: 'replace' or 'drop'",
     (ConfigTransformer, "output_type"): (
         "Target format for cardinal numbers — 'number' (e.g. 1) or 'word' (e.g. ONE) "
         "(type: convertCardinalNumbers)"

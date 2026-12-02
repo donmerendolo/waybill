@@ -524,7 +524,7 @@
         },
         "action": {
           "type": "string",
-          "description": "Sub-action for the transformer (e.g. 'replace')"
+          "description": "Sub-action for the regex transformer: 'replace' or 'drop'"
         },
         "outputType": {
           "type": "string",
