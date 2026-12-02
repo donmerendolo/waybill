@@ -154,7 +154,7 @@
               "type": "null"
             }
           ],
-          "description": "Priority points for every stream in this profile, by M3U account (m3u) or by stream URL fragment / hash (streams); groups and members add theirs"
+          "description": "Priority points for every stream in this profile, by M3U account (m3u) by stream URL fragment / hash (streams) or by tag in the stream name (names); groups and members add theirs"
         },
         "excludeTags": {
           "type": "array",
@@ -433,6 +433,13 @@
             "type": "integer"
           },
           "description": "Stream URL fragment (e.g. an AceStream id) or stream hash -> points; the first matching key in this scope applies. Keys that match nothing are reported"
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Tag in the stream's original name (whole word, case-insensitive, Unicode decoration ignored) -> points, e.g. FHD: 2; the first tag in this scope found in the name applies. Quote tags made only of digits (\"1080\")"
         }
       },
       "additionalProperties": false
@@ -461,7 +468,7 @@
         },
         "pattern": {
           "type": "string",
-          "description": "Regex pattern to test against the target field (type: regex)"
+          "description": "Regex pattern searched anywhere in the target field (type: regex); use ^ and $ to anchor it"
         },
         "prefixes": {
           "type": "array",

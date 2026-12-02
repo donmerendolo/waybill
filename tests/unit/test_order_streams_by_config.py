@@ -192,7 +192,9 @@ def test_priorities_block_parses():
     ("raw", "match"),
     [
         ([1], "must be a mapping"),
-        ({"m3u": {"a": 1}, "names": {}}, "unknown key"),
+        ({"m3u": {"a": 1}, "tags": {}}, "unknown key"),
+        ({"names": {1080: 1}}, "in quotes"),
+        ({"names": {"FHD": 1, "fhd": 2}}, "ignore case"),
         ({"m3u": {"a": "x"}}, "must be an integer"),
         ({"streams": {123: 1}}, "in quotes"),
         ({"m3u": {"Acme": 1, "acme": 2}}, "ignore case"),

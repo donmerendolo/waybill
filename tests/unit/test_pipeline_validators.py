@@ -92,7 +92,7 @@ for _mod_name, _mod in (
     sys.modules[_mod_name] = _mod
 
 import src.pipeline as pipeline_module  # noqa: E402
-from src.types.config import ConfigMember, OrderStreamsBy  # noqa: E402
+from src.types.config import ConfigMember, ConfigPriorities, OrderStreamsBy  # noqa: E402
 
 pipeline_module.Stream = _StreamStub
 MemberPipeline = pipeline_module.MemberPipeline
@@ -926,3 +926,36 @@ def test_priority_m3u_points_load_accounts_without_m3u_order(monkeypatch) -> Non
     plan = _m3u_plan({"priorities": {"m3u": {"ipfs": 1}}})
 
     assert _order(plan) == [1, 2]
+
+
+def test_name_tags_order_streams_by_first_tag_found() -> None:
+    names = [
+        "DAZN 1 SD",
+        "DAZN 1",
+        "🄳🄰🅉🄽 1 🄵🄷🄳",
+        "DAZN 1 UHD",
+        "DAZN 1 720p",
+        "DAZN 1 FHD 1080p",
+    ]
+    _set_streams(
+        *(
+            _StreamStub(pk=i, name=n, url=f"http://x/{i}")
+            for i, n in enumerate(names, 1)
+        )
+    )
+    member = ConfigMember(
+        name="DAZN 1",
+        matchers=[{"type": "containsAny", "substrings": ["1"]}],
+        transformers=[{"type": "setMetadata", "name": "DAZN 1"}],
+        priorities=ConfigPriorities(
+            names={"FHD": 2, "1080p": 2, "HD": 1, "720p": 1, "UHD": -1, "SD": -2}
+        ),
+    )
+
+    ids, reasons, unmatched = _ordered(member)
+
+    # FHD (decorated or not) +2 once, 720p +1, no tag 0, UHD -1 (HD not inside it), SD -2.
+    assert ids == [3, 6, 5, 2, 4, 1]
+    assert reasons[0] == "priority 2 (+2 name FHD)"
+    assert reasons[3] is None
+    assert unmatched == []

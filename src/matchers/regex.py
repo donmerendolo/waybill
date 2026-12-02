@@ -32,7 +32,7 @@ class WaybillMatcherRegex(WaybillMatcherBase):
     def match(self, stream: Stream) -> bool:
         field_value = self._get_field_value(stream)
         flags = 0 if self.case_sensitive else re.IGNORECASE
-        matched = bool(re.match(self.pattern, field_value, flags))
+        matched = bool(re.search(self.pattern, field_value, flags))
         return not matched if self.action == "drop" else matched
 
     def match_and_capture(
@@ -51,7 +51,7 @@ class WaybillMatcherRegex(WaybillMatcherBase):
         rendered_pattern = self._render_value(self.pattern, variables_ctx)
         field_value = self._get_field_value(stream, variables=variables_ctx)
         flags = 0 if self.case_sensitive else re.IGNORECASE
-        m = re.match(rendered_pattern, field_value, flags)
+        m = re.search(rendered_pattern, field_value, flags)
 
         if self.action == "drop":
             # Matched → stream is dropped; unmatched → stream is kept (no captures)

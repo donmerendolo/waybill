@@ -201,7 +201,8 @@ FIELD_DESCRIPTIONS: dict[tuple[type, str], str] = {
     ),
     (ConfigProfile, "priorities"): (
         "Priority points for every stream in this profile, by M3U account (m3u) "
-        "or by stream URL fragment / hash (streams); groups and members add theirs"
+        "by stream URL fragment / hash (streams) or by tag in the stream name (names); "
+        "groups and members add theirs"
     ),
     (ConfigGroup, "priorities"): (
         "Priority points added to the profile's for this group's streams"
@@ -215,6 +216,11 @@ FIELD_DESCRIPTIONS: dict[tuple[type, str], str] = {
     (ConfigPriorities, "streams"): (
         "Stream URL fragment (e.g. an AceStream id) or stream hash -> points; the "
         "first matching key in this scope applies. Keys that match nothing are reported"
+    ),
+    (ConfigPriorities, "names"): (
+        "Tag in the stream's original name (whole word, case-insensitive, Unicode "
+        "decoration ignored) -> points, e.g. FHD: 2; the first tag in this scope "
+        'found in the name applies. Quote tags made only of digits ("1080")'
     ),
     (ConfigMember, "channel_number"): (
         "Pins this member's first channel to this number; numbering of following "
@@ -255,7 +261,10 @@ FIELD_DESCRIPTIONS: dict[tuple[type, str], str] = {
     (
         ConfigMatcher,
         "pattern",
-    ): "Regex pattern to test against the target field (type: regex)",
+    ): (
+        "Regex pattern searched anywhere in the target field (type: regex); "
+        "use ^ and $ to anchor it"
+    ),
     (ConfigMatcher, "prefixes"): (
         "One or more prefixes; the stream matches if its field starts with any of them "
         "(type: hasPrefix)"
@@ -278,7 +287,10 @@ FIELD_DESCRIPTIONS: dict[tuple[type, str], str] = {
         "useful for canonicalising the value before matching"
     ),
     (ConfigTransformer, "type"): "Transformation algorithm",
-    (ConfigTransformer, "action"): "Sub-action for the regex transformer: 'replace' or 'drop'",
+    (
+        ConfigTransformer,
+        "action",
+    ): "Sub-action for the regex transformer: 'replace' or 'drop'",
     (ConfigTransformer, "output_type"): (
         "Target format for cardinal numbers — 'number' (e.g. 1) or 'word' (e.g. ONE) "
         "(type: convertCardinalNumbers)"

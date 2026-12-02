@@ -3,7 +3,7 @@
 > [!CAUTION]
 > **This fork is entirely vibe coded.**
 
-See [FORK-CHANGES.md](FORK-CHANGES.md) for what this fork changes from [upstream Waybill](https://github.com/Matthew-Beckett/waybill).
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release, and [FORK-CHANGES.md](FORK-CHANGES.md) for what this fork changes from [upstream Waybill](https://github.com/Matthew-Beckett/waybill).
 
 > [!NOTE]
 > Built against Dispatcharr v0.34.1 and works on v0.31.0 and later. The apply path degrades gracefully on older releases that lack the newer hooks.
@@ -138,32 +138,67 @@ spec:
                 streams:        # points for single feeds, by URL fragment or hash
                   "<acestream-id-of-reliable-feed>": 200
                   "<acestream-id-of-flaky-feed>": -10
+                names:          # points by a tag in the stream's name (needs 1.20.0)
+                  FHD: 2
+                  "1080p": 2
+                  HD: 1
+                  "720p": 1
+                  UHD: -1
+                  SD: -2
               matchers:
                 - type: exactMatch
                   values: ["DAZN F1"]
 ```
 
-A `priorities` block can go on the profile, on a group and on a member, with two maps:
+A `priorities` block can go on the profile, on a group and on a member, with three maps:
 
 | Key | Gives points to |
 |---|---|
 | `m3u` | every stream from that M3U account (Dispatcharr's account name; case is ignored) |
 | `streams` | single feeds: the **first** key, in the order written, that is contained in the stream's URL or equal to its stream hash |
+| `names` | streams whose name carries a tag: the **first** key, in the order written, found in the stream's name (see [Priorities by name tag](#priorities-by-name-tag)) |
 
 How a stream's priority is worked out:
 
 1. Only the streams the member's matchers already selected are considered. Points never add a stream to a channel or move one between channels.
-2. Each scope that applies (profile, then group, then member) adds its `m3u` points for the stream's account and its `streams` points for the first key that fits. Scopes never replace each other; to lower an account for one group or channel, give it negative points there (`provider-a: -60` on a member turns the profile's 50 into -10).
+2. Each scope that applies (profile, then group, then member) adds its `m3u` points for the stream's account, its `streams` points for the first key that fits and its `names` points for the first tag found. Scopes never replace each other; to lower an account for one group or channel, give it negative points there (`provider-a: -60` on a member turns the profile's 50 into -10).
 3. A stream nothing gives points to has priority `0`. Positive totals go before it, negative ones after it.
 4. Streams are then sorted by `orderStreamsBy` (see [Stream order](#stream-order)); `priority` is this total.
 
-The plan shows each stream's total and where it came from, for example `priority 250 (+50 m3u provider-a (profile), +200 stream c8ad9458…)`. It also warns about `streams` keys that fit no stream (so keys for feeds that have gone away are easy to spot) and about `m3u` names that match no M3U account.
+The plan shows each stream's total and where it came from, for example `priority 252 (+50 m3u provider-a (profile), +200 stream c8ad9458…, +2 name FHD)`. It also warns about `streams` keys that fit no stream (so keys for feeds that have gone away are easy to spot) and about `m3u` names that match no M3U account.
 
 Pick a scale and stick to it, for example tens for accounts (10, 20, 30, …), 100 for an account that should always win, and 200 for a feed you know is reliable.
 
 Which `streams` key to use: for AceStream feeds, the id after `id=` in the stream URL (`http://host/ace/getstream?id=<id>`) identifies the feed. Any other part of the URL works too, but keep it specific: a short key such as `123` can be contained in the URLs of feeds you did not mean. Always quote keys, because YAML reads an id made only of digits as a number.
 
 Keys are URLs, not names, on purpose: several feeds often share the same name, and priorities exist to tell them apart. Names decide which streams a channel gets (matchers); URLs decide the order of those streams. If a feed's URL changes, its key stops fitting and the feed loses those points; nothing else breaks.
+
+#### Priorities by name tag
+
+`names` gives points by a tag in the stream's name, typically the quality a provider writes in it (`FHD`, `1080p`, `720p`...). Dispatcharr's measured `quality` only exists for streams that have been played; a name tag is there from the start.
+
+```yaml
+priorities:
+  names:
+    FHD: 2
+    "1080p": 2
+    "1080": 2
+    HD: 1
+    "720p": 1
+    "720": 1
+    UHD: -1
+    4K: -1
+    SD: -2
+```
+
+- A tag counts only as a **whole word**: it fits when no letter, digit or `_` is right before or after it. So `HD` does not fit `FHD`, `UHD` or `HDR`, and `1080` does not fit `1080p` (list both if you want both).
+- Case is ignored, and so is Unicode decoration: the name is NFKC-normalised first, so `🄵🄷🄳` and `ＦＨＤ` count as `FHD` without a `normalizeUnicode` transformer. Two keys that differ only in case are an error.
+- The tag is looked for in the stream's **original** name, before matchers' pre-transformers and before transformers, so it still works when the manifest strips quality tags to group streams into one channel.
+- Each scope gives points for **one** tag per stream: the first key, in the order written, found in the name. `DAZN 1 FHD 1080p` gets `FHD`'s 2, not 4. Put the more specific tag first when it matters.
+- A name with none of the tags gets nothing from `names` (0 if nothing else gives it points).
+- Like the other maps, the `names` of profile, group and member add up. A member can give a tag extra points, or cancel the profile's (`SD: 2` on the member turns the profile's -2 into 0).
+- Quote tags made only of digits (`"1080"`), since YAML reads them as numbers.
+- Unlike `streams` keys, a `names` tag that fits no stream is not reported: most channels will not carry every quality.
 
 `streamPriorities` on a member is the older spelling of the member's `priorities.streams` and still works; its points add up like any other. A key may not be in both.
 
@@ -187,7 +222,7 @@ Names are Dispatcharr's M3U account names (case is ignored); accounts not listed
 | Criterion | Orders by |
 |---|---|
 | `priority` | total `priorities` points (and `streamPriorities`), highest first |
-| `quality` | resolution, then bitrate, highest first (needs Dispatcharr stream stats) |
+| `quality` | resolution, then bitrate, highest first (needs Dispatcharr stream stats; for the quality written in the name use `priorities.names`) |
 | `m3u` | the stream's M3U account in `m3uOrder`, earliest first |
 
 ```yaml
@@ -295,7 +330,7 @@ Matchers filter which streams from Dispatcharr are candidates for a channel. Mul
 
 | Type | Description |
 |---|---|
-| `regex` | Matches the field against a regular expression |
+| `regex` | Matches if a regular expression is found in the field |
 | `hasPrefix` | Matches if the field starts with any of the listed prefixes |
 | `containsAny` | Matches if the field contains any of the listed substrings |
 | `exactMatch` | Matches if the field equals any of the listed values |
@@ -321,7 +356,7 @@ All matchers share these common fields:
 |---|---|---|
 | `pattern` | yes | Python regular expression; named capture groups (`(?P<name>...)`) are extracted into the variable scope |
 
-The pattern must match at the **start** of the field (Python `re.match`), so `F1` does not match `DAZN F1`; write `.*F1` to match anywhere. Add `$` to also anchor the end. (The `regexMatch` validator, by contrast, searches anywhere in the field.)
+The pattern is **searched anywhere** in the field (Python `re.search`), so `F1` matches `DAZN F1`. Anchor it with `^` (start) and `$` (end) to match the whole field: `^F1$`. Every regex in Waybill works this way: matchers (including `epgSchedule` ones), the `regex` transformer and the `regexMatch` validator. Before 1.20.0 the matcher alone only matched at the start of the field; patterns that begin with `^` or `.*` behave the same in both.
 
 ### `hasPrefix`
 
@@ -416,7 +451,7 @@ Transformers that target a single stream field (`regex`, `strip`, `normalizeUnic
 
 | Field | Required | Description |
 |---|---|---|
-| `pattern` | yes | Python regular expression |
+| `pattern` | yes | Python regular expression, searched anywhere in the field |
 | `replacement` | yes (for `replace`) | Replacement string; use `$1`, `$2` … for back-references |
 | `action` | yes | `replace` rewrites every match; `drop` discards the stream when the pattern is found anywhere in the field (the plan lists it under `Dropped`) |
 
@@ -659,7 +694,7 @@ Asserts that a field matches a regular expression after transformation. The defa
 | Field | Required | Description |
 |---|---|---|
 | `scope` | no (default: `stream`) | `stream` validates each transformed stream; `channel` validates the assembled channel |
-| `pattern` | yes | Python regular expression |
+| `pattern` | yes | Python regular expression, searched anywhere in the field (anchor with `^`/`$`) |
 | `field` | no (default: `name`) | Stream or channel attribute to evaluate; `tvg_id` maps to channel `epg_id` when `scope: channel` |
 | `action` | no (default: `warn`) | `warn` or `fail` |
 
