@@ -387,38 +387,44 @@ class ConfigPriorities:
     m3u: dict[str, int] = field(default_factory=_empty_str_int_dict)
     # Stream URL fragment (e.g. an AceStream id) or stream hash -> points
     streams: dict[str, int] = field(default_factory=_empty_str_int_dict)
+    # Tag in the stream's original name (whole word, ignoring case, NFKC) -> points
+    names: dict[str, int] = field(default_factory=_empty_str_int_dict)
 
 
 def _to_priority_block(raw: Any, where: str) -> "ConfigPriorities | None":
-    """Coerce `priorities: {m3u: {...}, streams: {...}}`; absent means None."""
+    """Coerce `priorities: {m3u: {...}, streams: {...}, names: {...}}`; absent means None."""
     if raw is None:
         return None
     if isinstance(raw, ConfigPriorities):
         return raw
     if not isinstance(raw, Mapping):
         raise ValueError(
-            f"{where} priorities must be a mapping with m3u and/or streams"
+            f"{where} priorities must be a mapping with m3u, streams and/or names"
         )
     raw_map = cast(Mapping[Any, Any], raw)
-    unknown = [str(k) for k in raw_map if k not in ("m3u", "streams")]
+    unknown = [str(k) for k in raw_map if k not in ("m3u", "streams", "names")]
     if unknown:
         raise ValueError(
-            f"{where} priorities has unknown key(s) {unknown}; use m3u and streams"
+            f"{where} priorities has unknown key(s) {unknown}; "
+            "use m3u, streams and names"
         )
     m3u = _to_priorities(
         raw_map.get("m3u"), where, "priorities.m3u", "M3U account name"
     )
-    folded: dict[str, str] = {}
-    for name in m3u:
-        if name.casefold() in folded:
-            raise ValueError(
-                f"{where} priorities.m3u lists {folded[name.casefold()]!r} and "
-                f"{name!r}; M3U names ignore case"
-            )
-        folded[name.casefold()] = name
+    names = _to_priorities(raw_map.get("names"), where, "priorities.names", "name tag")
+    for label, mapping in (("m3u", m3u), ("names", names)):
+        folded: dict[str, str] = {}
+        for name in mapping:
+            if name.casefold() in folded:
+                raise ValueError(
+                    f"{where} priorities.{label} lists {folded[name.casefold()]!r} "
+                    f"and {name!r}; they ignore case"
+                )
+            folded[name.casefold()] = name
     return ConfigPriorities(
         m3u=m3u,
         streams=_to_priorities(raw_map.get("streams"), where, "priorities.streams"),
+        names=names,
     )
 
 

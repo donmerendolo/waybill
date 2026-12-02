@@ -45,6 +45,19 @@ class TestWaybillMatcherRegex:
         assert m.match(stream_factory(tvg_id="bbc.demo")) is True
         assert m.match(stream_factory(tvg_id="bbc.live")) is False
 
+    def test_pattern_is_searched_anywhere_unless_anchored(self, stream_factory) -> None:
+        # Same as the regex transformer and the regexMatch validator.
+        assert WaybillMatcherRegex(pattern="F1", field="name").match(
+            stream_factory(name="DAZN F1")
+        )
+        assert not WaybillMatcherRegex(pattern="^F1", field="name").match(
+            stream_factory(name="DAZN F1")
+        )
+        ok, captures = WaybillMatcherRegex(
+            pattern=r"(?P<n>\d+)$", field="name"
+        ).match_and_capture(stream_factory(name="DAZN 2"))
+        assert ok and captures == {"n": "2"}
+
     def test_empty_pattern_matches_everything(self, stream_factory) -> None:
         m = WaybillMatcherRegex(pattern=r"", field="name")
         assert m.match(stream_factory(name="Anything")) is True

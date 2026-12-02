@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable
 from copy import copy
@@ -119,6 +121,18 @@ def _stream_key(keys: "Iterable[str]", stream: "Stream") -> "str | None":
     return None
 
 
+def _name_tag(
+    patterns: "list[tuple[str, re.Pattern[str]]]", stream: "Stream"
+) -> "str | None":
+    """First tag (in manifest order) found as a whole word in the stream's
+    original name, ignoring case and Unicode decoration (NFKC)."""
+    name = unicodedata.normalize("NFKC", getattr(stream, "name", None) or "")
+    for tag, pattern in patterns:
+        if pattern.search(name):
+            return tag
+    return None
+
+
 def _short(key: str) -> str:
     return key if len(key) <= 12 else key[:8] + "\u2026"
 
@@ -132,7 +146,21 @@ class PriorityScope:
     where: str  # "profile", "group" or "member", for the plan's breakdown
     m3u: dict[str, int] = field(default_factory=dict)  # casefolded name -> points
     streams: dict[str, int] = field(default_factory=dict)
+    names: dict[str, int] = field(default_factory=dict)
     matched: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        # Whole word: not inside a longer word, so HD does not fit FHD or UHD.
+        self._name_patterns = [
+            (
+                tag,
+                re.compile(
+                    rf"(?<!\w){re.escape(unicodedata.normalize('NFKC', tag))}(?!\w)",
+                    re.IGNORECASE,
+                ),
+            )
+            for tag in self.names
+        ]
 
     @classmethod
     def build(
@@ -143,9 +171,10 @@ class PriorityScope:
     ) -> "PriorityScope | None":
         m3u = {k.casefold(): v for k, v in (block.m3u if block else {}).items()}
         streams = {**(block.streams if block else {}), **(legacy_streams or {})}
-        if not m3u and not streams:
+        names = dict(block.names) if block else {}
+        if not m3u and not streams and not names:
             return None
-        return cls(where=where, m3u=m3u, streams=streams)
+        return cls(where=where, m3u=m3u, streams=streams, names=names)
 
     def points(
         self, account: "str | None", stream: "Stream"
@@ -158,6 +187,9 @@ class PriorityScope:
         if key is not None:
             self.matched.add(key)
             out.append((self.streams[key], f"stream {_short(key)}"))
+        tag = _name_tag(self._name_patterns, stream) if self.names else None
+        if tag is not None:
+            out.append((self.names[tag], f"name {tag}"))
         return out
 
 

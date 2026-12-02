@@ -50,6 +50,17 @@ class WaybillLogger(Protocol):
     def error(self, message: str) -> None: ...
 
 
+def _fail_count(plan: Any) -> int:
+    return sum(
+        1
+        for profile in plan.profiles
+        for group in profile.groups
+        for member in group.members
+        for v in member.violations
+        if v.action == "fail"
+    )
+
+
 class Plugin(DispatcharrPlugin):
     def __init__(self, path: str = "plugin.json") -> None:
         # Keep the plugin manifest as source of truth for metadata.
@@ -164,14 +175,7 @@ class Plugin(DispatcharrPlugin):
         for line in formatter.format(plan):
             logger.info(line)
         if plan.has_failures():
-            fail_count = sum(
-                1
-                for profile in plan.profiles
-                for group in profile.groups
-                for member in group.members
-                for v in member.violations
-                if v.action == "fail"
-            )
+            fail_count = _fail_count(plan)
             raise WaybillValidationError(
                 f"Validation failed: {fail_count} fail violation(s) detected"
             )
@@ -196,14 +200,7 @@ class Plugin(DispatcharrPlugin):
         pipeline = WaybillPipeline(self.configuration)
         plan = pipeline.compute_plan()
         if plan.has_failures():
-            fail_count = sum(
-                1
-                for profile in plan.profiles
-                for group in profile.groups
-                for member in group.members
-                for v in member.violations
-                if v.action == "fail"
-            )
+            fail_count = _fail_count(plan)
             formatter = WaybillPlanFormatter()
             for line in formatter.format(plan):
                 logger.error(line)
