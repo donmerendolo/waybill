@@ -11,12 +11,12 @@
         "author": "@Matthew-Beckett",
         "license": "GPL-3.0-only",
         "repo_url": "https://github.com/donmerendolo/waybill",
-        "last_updated": "2026-12-02T23:41:12Z",
-        "latest_version": "1.20.0",
-        "latest_url": "v1.20.0/waybill.zip",
-        "latest_sha256": "4a3fe2a95fec2dcbc0a7c46890fbc065e826e152eff5b6050c26fef28e00d004",
-        "latest_md5": "e945dc08f12945b60a8875793d205f69",
-        "latest_size": 441,
+        "last_updated": "2026-12-03T00:04:48Z",
+        "latest_version": "1.21.0",
+        "latest_url": "v1.21.0/waybill.zip",
+        "latest_sha256": "ba48037ce7e1f2a89be4dc601b4235aa9bb77c1d99aa43676fbc72d5af4d9e71",
+        "latest_md5": "2fa75d85364d7c99ba6bb86c060a2518",
+        "latest_size": 444,
         "min_dispatcharr_version": "0.31.0"
       }
     ]
