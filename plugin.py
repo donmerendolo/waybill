@@ -50,6 +50,20 @@ class WaybillLogger(Protocol):
     def error(self, message: str) -> None: ...
 
 
+def _touch_reload_token() -> None:
+    """Bump Dispatcharr's plugins/.reload_token (the plugins folder is ours' parent)."""
+    plugins_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    token = os.path.join(plugins_dir, ".reload_token")
+    try:
+        with open(token, "a", encoding="utf-8"):
+            pass
+        os.utime(token, None)
+    except OSError:
+        logging.getLogger("plugins.waybill").debug(
+            "waybill: could not touch the reload token", exc_info=True
+        )
+
+
 def _fail_count(plan: Any) -> int:
     return sum(
         1
@@ -77,6 +91,9 @@ class Plugin(DispatcharrPlugin):
             fields=plugin.fields,
             actions=plugin.actions,
         )
+        # Dispatcharr < 0.34 reads this attribute when it loads the plugin (it
+        # has no get_fields); the record then comes from the Django cache.
+        self.fields = self.get_fields({})  # type: ignore[assignment]
         self._ensure_schedule()
 
         return None
@@ -230,14 +247,17 @@ class Plugin(DispatcharrPlugin):
         with scheduler.apply_lock():
             applier.apply()
         data_dir = context.get("data_dir")
-        if not data_dir:  # Dispatcharr without a plugin data directory
-            return None
         try:
             changed = manifest_source.record_applied(data_dir, self._source)
-        except OSError as e:  # the apply itself succeeded; only the record is lost
+        except Exception as e:  # noqa: BLE001 - the apply succeeded; only the record is lost
             logger.warning(f"[apply] Could not record the applied manifest: {e}")
             return None
         if not changed:
+            return None
+        if not data_dir:
+            # Dispatcharr < 0.34: no reload directive. Touching the shared reload
+            # token makes every worker reload plugins on its next plugin listing.
+            _touch_reload_token()
             return None
         # Reload so the settings page shows the new "Last applied manifest".
         return {"status": "ok", "_dispatcharr": {"refresh": "plugin"}}

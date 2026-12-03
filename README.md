@@ -745,7 +745,10 @@ Commit e85c1e1 (2026-12-02 23:45): Order feeds by quality tag. Applied 2026-12-0
 - **View it** links to the file at that commit on GitHub: a read-only view of exactly what was applied. (Dispatcharr's settings have no read-only text box, so the manifest itself is not shown on the page; copy the link into the browser.)
 - Times are in Dispatcharr's time zone.
 
-It is kept in `last_applied.json` in the plugin's data directory, which survives plugin updates. When an Apply changes it, Waybill reloads the plugin so the page shows the new one. It needs a Dispatcharr version with plugin data directories and `get_fields` (0.34.1 has both); on older ones this section is not shown and nothing else changes.
+Where it is kept, and how the page picks it up, depends on the Dispatcharr version:
+
+- **0.34 and later:** in `last_applied.json` in the plugin's data directory, which survives plugin updates and restarts. When an Apply changes it, Waybill reloads the plugin and the page shows the new one.
+- **0.31 – 0.33:** in Dispatcharr's cache (Redis), since these versions give plugins no data directory. When an Apply changes it, Waybill marks plugins for reload; the page shows it the next time the plugin list is loaded (reopen or refresh the page). If Redis restarts without keeping its data, it shows "Nothing applied yet." until the next Apply.
 
 ---
 
