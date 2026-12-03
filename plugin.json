@@ -1,7 +1,7 @@
 {
   "name": "waybill",
   "display_name": "Waybill",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "license": "GPL-3.0-only",
   "min_dispatcharr_version": "0.31.0",
   "manifest_version": 1,
@@ -23,7 +23,7 @@
       "type": "string",
       "default": "",
       "placeholder": "https://raw.githubusercontent.com/<user>/<repo>/main/waybill.yaml",
-      "description": "Optional. Plan and Apply download the manifest from here on every run and ignore the YAML above; if the download fails, nothing is changed. GitHub file links are converted to their raw link. raw.githubusercontent.com can serve the previous version for about 5 minutes after a push; put a commit SHA instead of the branch name to pin a version."
+      "description": "Optional. Plan and Apply download the manifest from here on every run and ignore the YAML above; if the download fails, nothing is changed. GitHub file links are converted to their raw link. For a GitHub file, Waybill downloads it at the last commit that changed it, so a push is picked up at once, and shows that commit under Last applied manifest. Put a commit SHA instead of the branch name to pin a version."
     },
     {
       "id": "manifest_url_token",

@@ -721,16 +721,31 @@ Asserts that a field is non-empty. The default `scope: stream` checks each trans
 
 Instead of pasting the manifest into the plugin settings, you can keep it in a repository and set **Manifest URL**. Plan and Apply (and the auto-apply timer) then download it on every run and ignore the YAML box.
 
-- The first line of the log says where the manifest came from, with its size and the start of its SHA-256, so you can tell which version a run used:
+- The first line of the log says where the manifest came from, with its size and the start of its SHA-256, so you can tell which version a run used. For a GitHub file it also gives the commit, its date and the first line of its message:
 
   ```text
-  Manifest: downloaded from https://raw.githubusercontent.com/<user>/<repo>/main/waybill.yaml (54.2 KB, sha256 3f1c0a9b7e22)
+  Manifest: downloaded from https://raw.githubusercontent.com/<user>/<repo>/main/waybill.yaml (54.2 KB, sha256 3f1c0a9b7e22), commit e85c1e1 (2026-12-02 23:45): Order feeds by quality tag
   ```
 
 - If the download fails (network error, HTTP error, empty file, over 2 MB, not UTF-8), the run stops and **nothing is changed**. Waybill never falls back to the YAML box or an older copy.
 - A GitHub page link (`https://github.com/<user>/<repo>/blob/<ref>/<path>`) is converted to its raw file link.
-- `raw.githubusercontent.com` caches files, so for about 5 minutes after a push it can still serve the previous version. To pin a version, use a commit SHA instead of the branch name in the URL.
-- For a private repository, set **Manifest URL token**. It is sent as `Authorization: Bearer <token>`; for GitHub, a fine-grained token with read-only access to the repository's contents is enough. Query strings and credentials in the URL are never written to the log.
+- For a `raw.githubusercontent.com` URL (or a GitHub page link), Waybill first asks the GitHub API which commit last changed the file on that branch, then downloads the file **at that commit**. So a run gets the newest version right after a push (the raw link alone can serve the previous one for about 5 minutes), and it knows the commit it used. Each run makes one API request; without a token GitHub allows 60 an hour per IP, plenty for auto-apply every few minutes. If the lookup fails (rate limit, API down, a branch name with `/`), the file is downloaded from the URL as given, without commit details; the run goes on. To pin a version, put a commit SHA instead of the branch name in the URL.
+- For a private repository, set **Manifest URL token**. It is sent as `Authorization: Bearer <token>`, to the API lookup too; for GitHub, a fine-grained token with read-only access to the repository's contents is enough. Query strings and credentials in the URL are never written to the log.
+
+### Last applied manifest
+
+The plugin settings page starts with **Last applied manifest**: what the last successful Apply applied (manual, API or auto-apply), for example
+
+```text
+Commit e85c1e1 (2026-12-02 23:45): Order feeds by quality tag. Applied 2026-12-03 00:10. View it: https://github.com/<user>/<repo>/blob/e85c1e1…/waybill.yaml
+```
+
+- The commit, its date and message are there when the manifest came from GitHub (see above). A manifest from the YAML box, or a URL elsewhere, shows its SHA-256 instead.
+- **Applied** is when this version was first applied; later applies of the same content do not change it. A Plan, or an Apply that fails, changes nothing here.
+- **View it** links to the file at that commit on GitHub: a read-only view of exactly what was applied. (Dispatcharr's settings have no read-only text box, so the manifest itself is not shown on the page; copy the link into the browser.)
+- Times are in Dispatcharr's time zone.
+
+It is kept in `last_applied.json` in the plugin's data directory, which survives plugin updates. When an Apply changes it, Waybill reloads the plugin so the page shows the new one. It needs a Dispatcharr version with plugin data directories and `get_fields` (0.34.1 has both); on older ones this section is not shown and nothing else changes.
 
 ---
 

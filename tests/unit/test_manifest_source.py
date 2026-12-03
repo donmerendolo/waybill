@@ -125,3 +125,85 @@ def test_empty_or_binary(body: bytes, match: str) -> None:
     opener, _ = _opener(body)
     with pytest.raises(ms.ManifestSourceError, match=match):
         ms.fetch("https://x/w.yaml", opener=opener)
+
+
+def _github_opener(api_body: bytes | Exception):
+    urls: list[str] = []
+
+    def opener(request, timeout):
+        urls.append(request.full_url)
+        if "api.github.com" in request.full_url:
+            if isinstance(api_body, Exception):
+                raise api_body
+            return _Response(api_body)
+        return _Response(b"kind: WaybillConfig\n")
+
+    return opener, urls
+
+
+_COMMIT = (
+    b'[{"sha": "e85c1e1aaaabbbbccccddddeeeeffff00001111", "commit": {'
+    b'"message": "Order feeds by quality\\n\\nDetails", '
+    b'"committer": {"date": "2026-12-02T23:45:10Z"}}}]'
+)
+
+
+def test_github_raw_url_is_pinned_to_its_last_commit() -> None:
+    opener, urls = _github_opener(_COMMIT)
+    source = ms.fetch(
+        "https://raw.githubusercontent.com/me/repo/refs/heads/main/dir/w%20x.yaml",
+        opener=opener,
+    )
+    assert urls[0] == (
+        "https://api.github.com/repos/me/repo/commits?"
+        "sha=main&path=dir%2Fw+x.yaml&per_page=1"
+    )
+    assert urls[1] == (
+        "https://raw.githubusercontent.com/me/repo/"
+        "e85c1e1aaaabbbbccccddddeeeeffff00001111/dir/w%20x.yaml"
+    )
+    assert source.commit_message == "Order feeds by quality"
+    assert source.view_url.startswith("https://github.com/me/repo/blob/e85c1e1")
+    assert "commit e85c1e1 (2026-12-02 23:45): Order feeds by quality" in (
+        source.describe()
+    )
+
+
+@pytest.mark.parametrize("api_body", [b"[]", b"not json", OSError("down")])
+def test_commit_lookup_failure_downloads_as_before(api_body) -> None:
+    opener, urls = _github_opener(api_body)
+    url = "https://raw.githubusercontent.com/me/repo/main/w.yaml"
+    source = ms.fetch(url, opener=opener)
+    assert urls[-1] == url
+    assert source.commit == ""
+    assert source.text == "kind: WaybillConfig\n"
+
+
+def test_record_applied_keeps_first_apply_of_each_version(tmp_path) -> None:
+    from datetime import datetime, timezone
+
+    first = ms.ManifestSource(text="a", origin="settings", sha256="1" * 64)
+    t1 = datetime(2026, 12, 3, 0, 10, tzinfo=timezone.utc)
+    t2 = datetime(2026, 12, 3, 0, 15, tzinfo=timezone.utc)
+    assert ms.describe_applied(ms.load_applied(str(tmp_path))) == "Nothing applied yet."
+    assert ms.record_applied(str(tmp_path), first, t1) is True
+    assert ms.record_applied(str(tmp_path), first, t2) is False
+    record = ms.load_applied(str(tmp_path))
+    assert "text" not in record
+    assert ms.describe_applied(record) == (
+        "From the plugin settings (sha256 111111111111). Applied 2026-12-03 00:10."
+    )
+    second = ms.ManifestSource(
+        text="b",
+        origin="https://x",
+        sha256="2" * 64,
+        commit="abcdef0123",
+        commit_date="2026-12-02T23:45:10Z",
+        commit_message="Msg",
+        view_url="https://github.com/me/repo/blob/abcdef0123/w.yaml",
+    )
+    assert ms.record_applied(str(tmp_path), second, t2) is True
+    assert ms.describe_applied(ms.load_applied(str(tmp_path))) == (
+        "Commit abcdef0 (2026-12-02 23:45): Msg. Applied 2026-12-03 00:15. "
+        "View it: https://github.com/me/repo/blob/abcdef0123/w.yaml"
+    )
