@@ -7,7 +7,7 @@
   "manifest_version": 1,
   "capabilities": ["outbound_network", "background_tasks"],
   "description": "A Dispatcharr plugin for managing channel configurations using Waybill manifests",
-  "author": "@Matthew-Beckett",
+  "author": "@donmerendolo (fork of Waybill by @Matthew-Beckett)",
   "help_url": "https://github.com/donmerendolo/waybill",
   "fields": [
     {
