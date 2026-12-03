@@ -235,3 +235,39 @@ def test_apply_records_the_manifest_and_settings_show_it(
     assert [f["id"] for f in fields] == ["last_applied", "manifest"]
     assert fields[0]["type"] == "info"
     assert fields[0]["description"].startswith("From the plugin settings (sha256 ")
+
+
+def test_without_data_dir_the_record_goes_to_the_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Dispatcharr < 0.34: no data_dir, no reload directive, fields read from
+    # the plugin's `fields` attribute when it loads.
+    module = _load_plugin_module_with_stubs()
+    store: dict = {}
+    cache_mod = types.ModuleType("django.core.cache")
+    cache_mod.cache = types.SimpleNamespace(
+        get=store.get, set=lambda k, v, timeout=None: store.__setitem__(k, v)
+    )
+    monkeypatch.setitem(sys.modules, "django.core.cache", cache_mod)
+    touched: list[bool] = []
+    monkeypatch.setattr(module, "_touch_reload_token", lambda: touched.append(True))
+
+    class _Plan:
+        def has_failures(self) -> bool:
+            return False
+
+    monkeypatch.setattr(
+        module,
+        "WaybillPipeline",
+        lambda configuration: types.SimpleNamespace(compute_plan=_Plan),
+    )
+    plugin = module.Plugin.__new__(module.Plugin)
+    plugin._raw_fields = []
+    context = {"logger": _GoodLogger(), "settings": {"manifest": _valid_manifest()}}
+
+    assert plugin.run(action="apply", params={}, context=context) is None
+    assert plugin.run(action="apply", params={}, context=context) is None
+    assert touched == [True]  # only when the manifest changed
+    assert plugin.get_fields({})[0]["description"].startswith(
+        "From the plugin settings (sha256 "
+    )

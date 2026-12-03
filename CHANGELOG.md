@@ -3,6 +3,14 @@
 What changed for people who write manifests. Each entry says what to check
 in an existing manifest. The full reference is the [README](README.md).
 
+## 1.21.1
+
+Nothing to change in a manifest.
+
+- **Last applied manifest** now also shows on Dispatcharr 0.31 – 0.33 (it
+  was only shown on 0.34+). There it is kept in Dispatcharr's cache, and the
+  page shows a new one after reopening or refreshing it.
+
 ## 1.21.0
 
 Nothing to change in a manifest.
@@ -16,7 +24,7 @@ Nothing to change in a manifest.
   instead of up to 5 minutes later, and the log's first line names the commit.
   If the lookup fails, the file is downloaded as before.
 - Needs Dispatcharr 0.34.1 for the settings section; older versions just do
-  not show it.
+  not show it (fixed in 1.21.1).
 
 ## 1.20.0
 

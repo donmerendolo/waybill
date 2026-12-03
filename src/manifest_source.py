@@ -8,8 +8,9 @@ looked up first (GitHub API) and the file is downloaded at that commit, so the
 run knows which commit it used and never gets a stale cached copy. If the
 lookup fails, the file is downloaded as before, without commit details.
 
-After a successful Apply, the plugin records what it applied (last_applied.json
-in its data directory), shown in the plugin settings.
+After a successful Apply, the plugin records what it applied, shown in the
+plugin settings: last_applied.json in its data directory (Dispatcharr 0.34+),
+or Dispatcharr's Django cache (Redis) on versions without a data directory.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ _GITHUB_RAW = re.compile(
     r"(?:refs/(?:heads|tags)/)?([^/]+)/([^?#]+)$"
 )
 APPLIED_FILE = "last_applied.json"
+_APPLIED_CACHE_KEY = "waybill:last_applied"
 
 
 class ManifestSourceError(Exception):
@@ -220,19 +222,26 @@ def _local(iso: str) -> str:
 
 
 def record_applied(
-    data_dir: str, source: ManifestSource, now: "datetime | None" = None
+    data_dir: "str | None", source: ManifestSource, now: "datetime | None" = None
 ) -> bool:
     """Save *source* as the last applied manifest when its content changed.
 
     Returns True when it was saved, i.e. what the settings page shows changed.
     The date kept is when this version was first applied.
     """
-    path = os.path.join(data_dir, APPLIED_FILE)
     previous = load_applied(data_dir)
     if previous and previous.get("sha256") == source.sha256:
         return False
     record = {k: v for k, v in asdict(source).items() if k != "text"}
     record["applied_at"] = (now or datetime.now(timezone.utc)).isoformat()
+    if not data_dir:
+        from django.core.cache import cache
+
+        # shortcut: a Redis restart without persistence forgets it until the
+        # next Apply; Dispatcharr 0.34+ keeps it in the data directory instead.
+        cache.set(_APPLIED_CACHE_KEY, record, timeout=None)
+        return True
+    path = os.path.join(data_dir, APPLIED_FILE)
     os.makedirs(data_dir, exist_ok=True)
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -243,7 +252,13 @@ def record_applied(
 
 def load_applied(data_dir: "str | None") -> "dict[str, Any] | None":
     if not data_dir:
-        return None
+        try:
+            from django.core.cache import cache
+
+            record = cache.get(_APPLIED_CACHE_KEY)
+        except Exception:  # noqa: BLE001 - no cache (outside Dispatcharr)
+            return None
+        return record if isinstance(record, dict) else None
     try:
         with open(os.path.join(data_dir, APPLIED_FILE), encoding="utf-8") as fh:
             record = json.load(fh)
