@@ -199,3 +199,39 @@ def test_manifest_url_failure_changes_nothing(monkeypatch: pytest.MonkeyPatch) -
                 "settings": {"manifest_url": "https://x/w.yaml"},
             },
         )
+
+
+def test_apply_records_the_manifest_and_settings_show_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    module = _load_plugin_module_with_stubs()
+
+    class _Plan:
+        def has_failures(self) -> bool:
+            return False
+
+    class _Pipeline:
+        def __init__(self, configuration: object) -> None:
+            pass
+
+        def compute_plan(self) -> object:
+            return _Plan()
+
+    monkeypatch.setattr(module, "WaybillPipeline", _Pipeline)
+    plugin = module.Plugin.__new__(module.Plugin)
+    plugin._raw_fields = [{"id": "manifest", "label": "M", "type": "text"}]
+    context = {
+        "logger": _GoodLogger(),
+        "settings": {"manifest": _valid_manifest()},
+        "data_dir": str(tmp_path),
+    }
+
+    first = plugin.run(action="apply", params={}, context=context)
+    again = plugin.run(action="apply", params={}, context=context)
+
+    assert first == {"status": "ok", "_dispatcharr": {"refresh": "plugin"}}
+    assert again is None  # same manifest: nothing new to show
+    fields = plugin.get_fields({"data_dir": str(tmp_path)})
+    assert [f["id"] for f in fields] == ["last_applied", "manifest"]
+    assert fields[0]["type"] == "info"
+    assert fields[0]["description"].startswith("From the plugin settings (sha256 ")

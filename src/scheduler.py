@@ -121,7 +121,13 @@ def auto_apply_tick() -> str:
     from apps.plugins.loader import PluginManager
 
     try:
-        PluginManager.get().run_action(key, "apply", {})
+        manager = PluginManager.get()
+        result = manager.run_action(key, "apply", {})
+        # Dispatcharr acts on this directive only for actions run from the UI or
+        # API; reload here too so the settings page shows the new manifest.
+        directive = result.get("_dispatcharr") if isinstance(result, dict) else None
+        if isinstance(directive, dict) and directive.get("refresh") == "plugin":
+            manager.reload_plugin(key)
     except Exception:  # noqa: BLE001 - logged; the next interval tries again
         _logger.exception("waybill: auto-apply failed")
         return "failed"

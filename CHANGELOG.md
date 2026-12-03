@@ -3,6 +3,21 @@
 What changed for people who write manifests. Each entry says what to check
 in an existing manifest. The full reference is the [README](README.md).
 
+## 1.21.0
+
+Nothing to change in a manifest.
+
+- **Last applied manifest** at the top of the plugin settings: the commit
+  (short SHA), its date and message, when it was first applied, and a link to
+  the file at that commit on GitHub (a read-only view of what was applied).
+  For a manifest from the YAML box or a non-GitHub URL it shows the SHA-256.
+- A GitHub manifest URL is downloaded at the last commit that changed the
+  file (looked up through the GitHub API), so a push is picked up at once
+  instead of up to 5 minutes later, and the log's first line names the commit.
+  If the lookup fails, the file is downloaded as before.
+- Needs Dispatcharr 0.34.1 for the settings section; older versions just do
+  not show it.
+
 ## 1.20.0
 
 ### Every regex is searched anywhere in the field

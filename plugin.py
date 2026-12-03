@@ -65,7 +65,10 @@ class Plugin(DispatcharrPlugin):
     def __init__(self, path: str = "plugin.json") -> None:
         # Keep the plugin manifest as source of truth for metadata.
         plugin_dir = os.path.dirname(os.path.abspath(__file__))
-        plugin = self._load_manifest(os.path.join(plugin_dir, path))
+        manifest_path = os.path.join(plugin_dir, path)
+        plugin = self._load_manifest(manifest_path)
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            self._raw_fields: list[dict[str, Any]] = json.load(f).get("fields", [])
         super().__init__(
             name=plugin.name,
             version=plugin.version,
@@ -95,6 +98,21 @@ class Plugin(DispatcharrPlugin):
             logging.getLogger("plugins.waybill").debug(
                 "waybill: could not create the auto-apply schedule", exc_info=True
             )
+
+    def get_fields(self, context: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """plugin.json's fields, headed by what the last Apply applied.
+
+        Dispatcharr calls this when it loads or reloads the plugin; Apply asks
+        for a reload when the applied manifest changed.
+        """
+        record = manifest_source.load_applied(context.get("data_dir"))
+        info = {
+            "id": "last_applied",
+            "label": "Last applied manifest",
+            "type": "info",
+            "description": manifest_source.describe_applied(record),
+        }
+        return [info, *self._raw_fields]
 
     def _load_manifest(self, path: str) -> DispatcharrPlugin:
         with open(path, "r", encoding="utf-8") as f:
@@ -133,6 +151,7 @@ class Plugin(DispatcharrPlugin):
             raise WaybillConfigurationError(f"{e} — nothing was changed") from e
         if logger is not None:
             logger.info(source.describe())
+        self._source = source
 
         manifest_value = source.text
         if not manifest_value.strip():
@@ -185,7 +204,7 @@ class Plugin(DispatcharrPlugin):
         logger: WaybillLogger,
         params: Mapping[str, Any],
         context: Mapping[str, Any],
-    ) -> None:
+    ) -> "dict[str, Any] | None":
         settings = context.get("settings", {})
         apply_mode: Any = None
         if isinstance(settings, dict):
@@ -210,8 +229,22 @@ class Plugin(DispatcharrPlugin):
         applier = WaybillApplier(plan, mode, logger)
         with scheduler.apply_lock():
             applier.apply()
+        data_dir = context.get("data_dir")
+        if not data_dir:  # Dispatcharr without a plugin data directory
+            return None
+        try:
+            changed = manifest_source.record_applied(data_dir, self._source)
+        except OSError as e:  # the apply itself succeeded; only the record is lost
+            logger.warning(f"[apply] Could not record the applied manifest: {e}")
+            return None
+        if not changed:
+            return None
+        # Reload so the settings page shows the new "Last applied manifest".
+        return {"status": "ok", "_dispatcharr": {"refresh": "plugin"}}
 
-    def run(self, action: str, params: dict[str, Any], context: dict[str, Any]) -> None:
+    def run(
+        self, action: str, params: dict[str, Any], context: dict[str, Any]
+    ) -> "dict[str, Any] | None":
         self._ensure_schedule()
         logger = self._require_logger(context)
         self._load_configuration(context, logger)
@@ -221,8 +254,7 @@ class Plugin(DispatcharrPlugin):
             return None
 
         if action == "apply":
-            self._run_apply(logger, params, context)
-            return None
+            return self._run_apply(logger, params, context)
 
         logger.warning(f"Unknown action: {action!r}")
         raise WaybillActionError(f"Unknown action: {action!r}")

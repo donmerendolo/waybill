@@ -33,6 +33,8 @@ version 1.5.0 (commit `cabc873`). Everything below was added in this fork; the
 
 New plugin settings: **Manifest URL** (and an optional token) downloads the manifest from a URL, such as a GitHub raw link, on every Plan and Apply; a failed download changes nothing. **Auto-apply every (minutes)** runs Apply on a timer (a Celery beat schedule the plugin owns), so `epgSchedule` follows the guide without an external scheduler.
 
+The settings page shows the **Last applied manifest**: commit, date, message and a link to the file at that commit (GitHub manifests are downloaded at their last commit, so pushes are picked up at once).
+
 New transformer: **`normalizeUnicode`** applies NFKC, turning decorated letters such as squared
 `🄳🄰🅉🄽` or full-width `ＤＡＺＮ` into plain text before matching.
 
